@@ -216,9 +216,9 @@
       return `<tr><td>${escapeHtml(categoryName(category))}</td><td>${money(spent)}</td><td>${budget ? money(budget) : '—'}</td><td>${status}</td></tr>`;
     }).join('') : '<tr><td colspan="4" class="empty-row">No expense categories for this month.</td></tr>';
     const transactionRows = entries.length ? entries.map((entry) => `<tr><td>${dateName(entry.date)}</td><td>${escapeHtml(entry.description)}</td><td>${escapeHtml(categoryName(entry.category))}</td><td>${typeLabel(entry.type)}</td><td>${escapeHtml(entry.account)}</td><td class="amount ${entry.type}">${entry.type === 'income' ? '+' : entry.type === 'expense' ? '−' : '↔'}${money(entry.amount)}</td></tr>`).join('') : '<tr><td colspan="6" class="empty-row">No entries recorded for this month.</td></tr>';
-    const photoUrl = new URL('assets/sinan.jpeg', window.location.href).href;
+    const photoUrl = new URL('assets/icon-192.png', window.location.href).href;
     return `<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Sinan Financial Report - ${month}</title><style>
-      @page { size: A4; margin: 13mm; } * { box-sizing: border-box; } body { margin: 0; color: #18332e; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; } .report-header { display:flex; justify-content:space-between; align-items:center; gap:18px; padding-bottom:13px; border-bottom:3px solid #16766a; } .identity { display:flex; align-items:center; gap:11px; } .photo { width:43px; height:43px; object-fit:cover; border-radius:50%; border:2px solid #d9e9e2; } h1 { margin:0; font-family:Georgia,serif; font-size:22pt; } .identity p, .report-header > div > p { margin:3px 0 0; color:#5d716b; font-size:9pt; } .month { color:#16766a; font-weight:bold; text-align:right; } .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:17px 0; } .stat { padding:11px; background:#f3f8f5; border:1px solid #dce9e1; border-radius:5px; } .stat span { display:block; color:#64756f; font-size:8pt; text-transform:uppercase; letter-spacing:.04em; } .stat strong { display:block; margin-top:4px; font-size:16pt; } h2 { margin:18px 0 7px; font-size:12pt; } table { width:100%; border-collapse:collapse; margin-bottom:15px; } th { padding:7px 6px; color:#fff; background:#173d36; font-size:8pt; text-align:left; } td { padding:7px 6px; border-bottom:1px solid #dce5df; vertical-align:top; } tr:nth-child(even) td { background:#fafcfb; } .amount { text-align:right; font-weight:bold; } .income { color:#217b4d; } .expense { color:#bf4e3e; } .transfer { color:#4d6fa8; } .empty-row { color:#62716c; font-style:italic; text-align:center; } footer { margin-top:20px; padding-top:7px; color:#687872; border-top:1px solid #dce5df; font-size:8pt; text-align:center; } @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+      @page { size: A4; margin: 13mm; } * { box-sizing: border-box; } body { margin: 0; color: #18332e; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; } .report-header { display:flex; justify-content:space-between; align-items:center; gap:18px; padding-bottom:13px; border-bottom:3px solid #16766a; } .identity { display:flex; align-items:center; gap:11px; } .photo { width:43px; height:43px; object-fit:cover; border-radius:50%; } h1 { margin:0; font-family:Georgia,serif; font-size:22pt; } .identity p, .report-header > div > p { margin:3px 0 0; color:#5d716b; font-size:9pt; } .month { color:#16766a; font-weight:bold; text-align:right; } .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:17px 0; } .stat { padding:11px; background:#f3f8f5; border:1px solid #dce9e1; border-radius:5px; } .stat span { display:block; color:#64756f; font-size:8pt; text-transform:uppercase; letter-spacing:.04em; } .stat strong { display:block; margin-top:4px; font-size:16pt; } h2 { margin:18px 0 7px; font-size:12pt; } table { width:100%; border-collapse:collapse; margin-bottom:15px; } th { padding:7px 6px; color:#fff; background:#173d36; font-size:8pt; text-align:left; } td { padding:7px 6px; border-bottom:1px solid #dce5df; vertical-align:top; } tr:nth-child(even) td { background:#fafcfb; } .amount { text-align:right; font-weight:bold; } .income { color:#217b4d; } .expense { color:#bf4e3e; } .transfer { color:#4d6fa8; } .empty-row { color:#62716c; font-style:italic; text-align:center; } footer { margin-top:20px; padding-top:7px; color:#687872; border-top:1px solid #dce5df; font-size:8pt; text-align:center; } @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
     </style></head><body><header class="report-header"><div class="identity"><img class="photo" src="${photoUrl}" alt="Sinan"><div><h1>Sinan Financial Tracker</h1><p>Monthly financial report</p></div></div><div class="month">${monthName(month)}<p>Generated ${new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date())}</p></div></header><section class="stats"><div class="stat"><span>Total income</span><strong class="income">${money(totals.income)}</strong></div><div class="stat"><span>Total expenses</span><strong class="expense">${money(totals.expense)}</strong></div><div class="stat"><span>Balance / savings</span><strong>${money(totals.income - totals.expense)}</strong></div></section><h2>Expense categories and budget status</h2><table><thead><tr><th>Category</th><th>Spent</th><th>Budget</th><th>Status</th></tr></thead><tbody>${categoryRows}</tbody></table><h2>All entries</h2><table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Payment method</th><th style="text-align:right">Amount</th></tr></thead><tbody>${transactionRows}</tbody></table><footer>Created with Sinan Financial Tracker · ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} in this report</footer></body></html>`;
   }
   function downloadMonthlyReport() {
@@ -443,11 +443,43 @@
     $('#exportBackup').addEventListener('click', exportBackup);
     $('#importBackup').addEventListener('change', importBackup);
   }
+  let deferredInstallPrompt = null;
+  function setupPWA() {
+    const installButton = $('#installAppButton');
+    if (installButton) {
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        installButton.classList.remove('hidden');
+      });
+      installButton.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showToast('Installing Sinan Financial Tracker...');
+        }
+        deferredInstallPrompt = null;
+        installButton.classList.add('hidden');
+      });
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        installButton.classList.add('hidden');
+        showToast('App installed successfully!');
+      });
+    }
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => { /* Ignore registration errors in restricted contexts. */ });
+      });
+    }
+  }
   function init() {
     $('#entryDate').value = localToday();
     setDashboardMonth(currentMonth());
     updateCategoryOptions();
     setupEvents();
+    setupPWA();
     showPage(location.hash || '#dashboard');
   }
   init();

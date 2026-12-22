@@ -5,14 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#123b35" />
     <meta name="description" content="A private, offline personal finance tracker for income, expenses, budgets, and goals." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sinan Finance" />
     <title>Sinan Financial Tracker</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <noscript>Please enable JavaScript to use this app.</noscript>
     <header class="site-header">
       <a class="brand" href="#dashboard" aria-label="Sinan Financial Tracker dashboard">
-        <img class="brand-photo" src="assets/sinan.jpeg" alt="Sinan" />
+        <img class="brand-photo" src="assets/icon-192.png" alt="Sinan" />
         <span>Sinan Financial Tracker <small>personal finance</small></span>
       </a>
       <nav class="nav" aria-label="Main navigation">
@@ -21,6 +29,7 @@
         <a class="nav-link" href="#plan">Budget & Goals</a>
         <a class="nav-link" href="#reports">Monthly Report</a>
       </nav>
+      <button class="install-button hidden" id="installAppButton" type="button">Install app</button>
       <button class="icon-button menu-button" id="menuButton" aria-label="Open menu">☰</button>
     </header>
 
