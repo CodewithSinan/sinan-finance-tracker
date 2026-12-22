@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#123b35" />
+    <meta name="description" content="A private, offline personal finance tracker for income, expenses, budgets, and goals." />
+    <title>Sinan Financial Tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <noscript>Please enable JavaScript to use this app.</noscript>
+    <header class="site-header">
+      <a class="brand" href="#dashboard" aria-label="Sinan Financial Tracker dashboard">
+        <img class="brand-photo" src="assets/sinan.jpeg" alt="Sinan" />
+        <span>Sinan Financial Tracker <small>personal finance</small></span>
+      </a>
+      <nav class="nav" aria-label="Main navigation">
+        <a class="nav-link active" href="#dashboard">Dashboard</a>
+        <a class="nav-link" href="#transactions">Entries</a>
+        <a class="nav-link" href="#plan">Budget & Goals</a>
+        <a class="nav-link" href="#reports">Monthly Report</a>
+      </nav>
+      <button class="icon-button menu-button" id="menuButton" aria-label="Open menu">☰</button>
+    </header>
+
+    <main>
+      <section class="page active" id="dashboard" aria-labelledby="dashboardTitle">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">A clearer view of your money</p>
+            <h1 id="dashboardTitle">This month's overview</h1>
+            <p class="muted" id="dashboardSubtitle">Add entries to see your financial picture here.</p>
+          </div>
+          <label class="month-picker">Month
+            <input type="month" id="dashboardMonth" />
+          </label>
+        </div>
+
+        <div class="summary-grid" aria-live="polite">
+          <article class="summary-card income-card">
+            <span class="summary-label">Total income</span>
+            <strong id="incomeTotal">₹0</strong>
+            <small id="incomeCount">0 entries</small>
+          </article>
+          <article class="summary-card expense-card">
+            <span class="summary-label">Total expenses</span>
+            <strong id="expenseTotal">₹0</strong>
+            <small id="expenseCount">0 entries</small>
+          </article>
+          <article class="summary-card balance-card">
+            <span class="summary-label">Balance / savings</span>
+            <strong id="balanceTotal">₹0</strong>
+            <small id="savingsRate">0% of income</small>
+          </article>
+        </div>
+
+        <section class="budget-alerts hidden" id="budgetAlerts" aria-live="assertive"></section>
+
+        <section class="quick-entry card" aria-labelledby="quickEntryTitle">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Record every transaction</p>
+              <h2 id="quickEntryTitle">New entry</h2>
+            </div>
+            <button class="text-button" id="openTransactionPage">View all entries →</button>
+          </div>
+          <form id="transactionForm" class="entry-form">
+            <label>Date
+              <input id="entryDate" name="date" type="date" required />
+            </label>
+            <label>Type
+              <select id="entryType" name="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="transfer">Transfer / savings</option>
+              </select>
+            </label>
+            <label>Category
+              <select id="entryCategory" name="category" required></select>
+            </label>
+            <label class="description-field">Description
+              <input id="entryDescription" name="description" maxlength="80" placeholder="e.g. weekly groceries" required />
+            </label>
+            <label>Amount
+              <div class="amount-input"><span>₹</span><input id="entryAmount" name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required /></div>
+            </label>
+            <label>Payment method
+              <select id="entryAccount" name="account">
+                <option>Cash</option>
+                <option>UPI</option>
+                <option>Bank</option>
+                <option>Card</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <button class="primary-button submit-entry" type="submit">Add entry</button>
+          </form>
+          <p class="form-message" id="formMessage" role="status"></p>
+        </section>
+
+        <div class="dashboard-grid">
+          <section class="card chart-card" aria-labelledby="monthChartTitle">
+            <div class="section-heading compact">
+              <div>
+                <h2 id="monthChartTitle">Income & expenses</h2>
+                <p class="muted">Last 6 months</p>
+              </div>
+              <div class="chart-key"><span class="income-dot"></span> Income <span class="expense-dot"></span> Expenses</div>
+            </div>
+            <div id="monthlyChart" class="bar-chart" aria-label="Income and expenses over the last six months"></div>
+          </section>
+
+          <section class="card category-card" aria-labelledby="categoryChartTitle">
+            <div class="section-heading compact">
+              <div>
+                <h2 id="categoryChartTitle">Where did it go?</h2>
+                <p class="muted">This month's expense split</p>
+              </div>
+            </div>
+            <div class="donut-layout">
+              <div class="donut" id="expenseDonut"><span id="donutCenter">₹0<small>expenses</small></span></div>
+              <ul class="legend" id="categoryLegend"></ul>
+            </div>
+          </section>
+        </div>
+
+        <section class="card recent-card" aria-labelledby="recentTitle">
+          <div class="section-heading">
+            <div>
+              <h2 id="recentTitle">Recent entries</h2>
+              <p class="muted">The latest entries this month</p>
+            </div>
+            <button class="text-button" id="viewAllTransactions">View all →</button>
+          </div>
+          <div class="transaction-list" id="recentTransactions"></div>
+        </section>
+      </section>
+
+      <section class="page" id="transactions" aria-labelledby="transactionsTitle">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">A record for every rupee</p>
+            <h1 id="transactionsTitle">Entries</h1>
+            <p class="muted">Filter by month, type, or description.</p>
+          </div>
+          <button class="primary-button" id="openEntryForm">+ New entry</button>
+        </div>
+        <section class="card filters">
+          <label>Month <input type="month" id="transactionMonth" /></label>
+          <label>Type
+            <select id="transactionTypeFilter">
+              <option value="all">All</option>
+              <option value="income">Income</option>
+              <option value="expense">Expenses</option>
+              <option value="transfer">Transfers</option>
+            </select>
+          </label>
+          <label>Search <input id="transactionSearch" type="search" placeholder="Description or category" /></label>
+        </section>
+        <section class="card table-card">
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th>Amount</th><th></th></tr></thead>
+              <tbody id="transactionsTable"></tbody>
+            </table>
+          </div>
+          <p class="empty-state hidden" id="transactionsEmpty">No entries yet. Use “New entry” above to get started.</p>
+        </section>
+      </section>
+
+      <section class="page" id="plan" aria-labelledby="planTitle">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">Start the habit for 2027 now</p>
+            <h1 id="planTitle">Budget & goals</h1>
+            <p class="muted">Set realistic limits for each month, then review and refine them.</p>
+          </div>
+          <label class="month-picker">Month <input type="month" id="budgetMonth" /></label>
+        </div>
+        <div class="planning-note">
+          <span>✦</span><p><strong>Track first, then set limits.</strong> Review your actual spending for the first 2–3 months, then fine-tune your budget.</p>
+        </div>
+        <section class="budget-grid" id="budgetGrid" aria-label="Expense category budgets"></section>
+        <section class="card goals-section" aria-labelledby="goalsTitle">
+          <div class="section-heading">
+            <div><h2 id="goalsTitle">Savings goals</h2><p class="muted">Emergency fund, a course, a trip — add anything that matters to you.</p></div>
+            <button class="secondary-button" id="addGoalButton">+ Add goal</button>
+          </div>
+          <div class="goals-grid" id="goalsGrid"></div>
+          <p class="empty-state" id="goalsEmpty">No goals yet. Start with a small one.</p>
+        </section>
+      </section>
+
+      <section class="page" id="reports" aria-labelledby="reportsTitle">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">Keep a clear monthly record</p>
+            <h1 id="reportsTitle">Monthly PDF report</h1>
+            <p class="muted">Choose any month, including a previous year, and create a complete report of its entries.</p>
+          </div>
+          <label class="month-picker">Month <input type="month" id="reportMonth" /></label>
+        </div>
+        <section class="card report-card">
+          <span class="data-icon">PDF</span>
+          <div>
+            <h2 id="reportMonthHeading">Your monthly financial report</h2>
+            <p>The report includes income, expenses, balance, category totals, budget status, and every entry from the selected month.</p>
+            <p class="report-note">Clicking the button opens the print screen. Select <strong>Save as PDF</strong> to download it.</p>
+            <button class="primary-button" id="downloadReport">Download monthly PDF</button>
+          </div>
+        </section>
+        <section class="data-grid backup-grid" aria-label="Data backup and restore">
+          <article class="card data-card">
+            <span class="data-icon">↓</span>
+            <h2>Export JSON backup</h2>
+            <p>Download all your transactions, monthly budgets, and savings goals as a JSON file you can keep safe or move to another device.</p>
+            <button class="primary-button" id="exportBackup" type="button">Export backup</button>
+          </article>
+          <article class="card data-card">
+            <span class="data-icon">↑</span>
+            <h2>Import JSON backup</h2>
+            <p>Restore your records from a previously exported JSON backup file. Existing data in this browser will be replaced after confirmation.</p>
+            <label class="secondary-button file-button">Choose backup file<input id="importBackup" type="file" accept="application/json,.json" /></label>
+          </article>
+        </section>
+        <section class="privacy-box">
+          <h2>Your records stay across years</h2>
+          <p>The app automatically uses the current date for a new entry. When January 2027 arrives, you can still filter entries, budgets, and reports for 2026 or any other month. Existing records are never removed automatically.</p>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="goalDialog">
+      <form method="dialog" id="goalForm">
+        <div class="dialog-heading"><h2 id="goalDialogTitle">New goal</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+        <input type="hidden" id="goalId" />
+        <label>Goal name<input id="goalName" maxlength="40" placeholder="e.g. Emergency fund" required /></label>
+        <label>Target amount<div class="amount-input"><span>₹</span><input id="goalTarget" type="number" min="1" step="1" required /></div></label>
+        <label>Amount saved so far<div class="amount-input"><span>₹</span><input id="goalCurrent" type="number" min="0" step="1" value="0" required /></div></label>
+        <div class="dialog-actions"><button class="secondary-button" id="goalCancel" type="button">Cancel</button><button class="primary-button" value="default" type="submit">Save</button></div>
+      </form>
+    </dialog>
+    <dialog id="entryDialog">
+      <form method="dialog">
+        <div class="dialog-heading"><h2>New entry</h2><button class="close-button" value="cancel" aria-label="Close">×</button></div>
+        <p>Use the Quick entry form on the dashboard to add a transaction.</p>
+        <div class="dialog-actions"><button class="primary-button" id="goToQuickEntry" value="default">Go to Quick entry</button></div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
