@@ -1,46 +1,129 @@
-(() => {
-  'use strict';
+import { firebaseConfig, ALLOWED_EMAIL, isFirebaseConfigured } from './firebase-config.js';
 
-  const STORAGE_KEY = 'nila-finance-data-v1';
-  const DEFAULT_DATA = { transactions: [], budgets: {}, goals: [] };
-  const colors = ['#16766a', '#d99835', '#7b6cc8', '#d45a48', '#568ac4', '#719e5b', '#aa718c', '#6f7f77'];
-  const expenseCategories = ['Food', 'Home & Bills', 'Travel', 'Health', 'Education', 'Personal', 'Entertainment', 'Financial', 'Other'];
-  const incomeCategories = ['Salary / Stipend', 'Freelance / Part-time', 'Business', 'Interest / Dividend', 'Refund', 'Gift', 'Other Income'];
-  const transferCategories = ['Savings', 'Investment', 'Cash ↔ Bank', 'Credit card payment', 'Other transfer'];
+const STORAGE_KEY = 'nila-finance-data-v1';
+const DEFAULT_DATA = { transactions: [], budgets: {}, goals: [] };
+const FIREBASE_VERSION = '13.5.1';
+const colors = ['#16766a', '#d99835', '#7b6cc8', '#d45a48', '#568ac4', '#719e5b', '#aa718c', '#6f7f77'];
+const expenseCategories = ['Food', 'Home & Bills', 'Travel', 'Health', 'Education', 'Personal', 'Entertainment', 'Financial', 'Other'];
+const incomeCategories = ['Salary / Stipend', 'Freelance / Part-time', 'Business', 'Interest / Dividend', 'Refund', 'Gift', 'Other Income'];
+const transferCategories = ['Savings', 'Investment', 'Cash ↔ Bank', 'Credit card payment', 'Other transfer'];
 
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => [...document.querySelectorAll(selector)];
-  const localToday = () => {
-    const now = new Date();
-    const offset = now.getTimezoneOffset() * 60000;
-    return new Date(now - offset).toISOString().slice(0, 10);
-  };
-  const currentMonth = () => localToday().slice(0, 7);
-  const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value || 0));
-  const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
-  const typeLabel = (type) => ({ income: 'Income', expense: 'Expense', transfer: 'Transfer' }[type]);
-  const icon = (type) => ({ income: '↓', expense: '↑', transfer: '⇄' }[type]);
-  const categoryName = (category) => category;
-  const monthName = (monthValue) => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date(`${monthValue}-01T12:00:00`));
-  const dateName = (dateValue) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${dateValue}T12:00:00`));
-  let toastTimer;
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+const localToday = () => {
+  const now = new Date();
+  const offset = now.getTimezoneOffset() * 60000;
+  return new Date(now - offset).toISOString().slice(0, 10);
+};
+const currentMonth = () => localToday().slice(0, 7);
+const money = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value || 0));
+const escapeHtml = (value) => String(value).replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
+const typeLabel = (type) => ({ income: 'Income', expense: 'Expense', transfer: 'Transfer' }[type]);
+const icon = (type) => ({ income: '↓', expense: '↑', transfer: '⇄' }[type]);
+const categoryName = (category) => category;
+const monthName = (monthValue) => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(new Date(`${monthValue}-01T12:00:00`));
+const dateName = (dateValue) => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${dateValue}T12:00:00`));
+let toastTimer;
 
-  function readData() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && Array.isArray(saved.transactions) && Array.isArray(saved.goals)) return { ...DEFAULT_DATA, ...saved };
-    } catch (_) { /* Start fresh if a saved value cannot be read. */ }
-    return structuredClone(DEFAULT_DATA);
+// Cloud sync state (Firebase Auth + Cloud Firestore)
+let cloudMode = false;
+let fbAuth = null;
+let fbDb = null;
+let fbAuthMod = null;
+let fbStoreMod = null;
+let currentUser = null;
+let unsubscribers = [];
+const syncFlags = { txPending: false, goalsPending: false, budgetsPending: false, fromCache: false };
+
+function readLocalData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.transactions) && Array.isArray(saved.goals)) {
+      return { ...DEFAULT_DATA, ...saved, budgets: saved.budgets && typeof saved.budgets === 'object' ? saved.budgets : {} };
+    }
+  } catch (_) { /* Start fresh if a saved value cannot be read. */ }
+  return structuredClone(DEFAULT_DATA);
+}
+let data = isFirebaseConfigured() ? structuredClone(DEFAULT_DATA) : readLocalData();
+function saveLocal() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function save() {
+  if (!cloudMode) saveLocal();
+}
+function updateSyncBadge(forcedState) {
+  const badge = $('#syncBadge');
+  const label = $('#syncText');
+  if (!badge || !label) return;
+  if (!cloudMode || !currentUser) {
+    badge.classList.add('hidden');
+    return;
   }
-  let data = readData();
-  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
-  function showToast(message) {
-    const toast = $('#toast');
-    toast.textContent = message;
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+  badge.classList.remove('hidden', 'syncing', 'offline');
+  if (forcedState === 'offline' || !navigator.onLine) {
+    badge.classList.add('offline');
+    label.textContent = 'Offline';
+  } else if (forcedState === 'syncing' || syncFlags.txPending || syncFlags.goalsPending || syncFlags.budgetsPending) {
+    badge.classList.add('syncing');
+    label.textContent = 'Syncing…';
+  } else if (syncFlags.fromCache && !navigator.onLine) {
+    badge.classList.add('offline');
+    label.textContent = 'Offline';
+  } else {
+    label.textContent = 'Synced';
   }
+}
+function updateCloudSyncBox() {
+  const text = $('#cloudSyncStatusText');
+  if (!text) return;
+  if (!isFirebaseConfigured()) {
+    text.innerHTML = 'Running in <strong>local-only mode</strong>. Add your Firebase config in <code>firebase-config.js</code> to enable Email/Password login and phone ↔ laptop sync.';
+  } else if (currentUser) {
+    text.innerHTML = `Connected as <strong>${escapeHtml(currentUser.email || 'your account')}</strong>. Entries, budgets, and goals sync automatically across your phone and laptop (and queue offline).`;
+  } else {
+    text.textContent = 'Sign in to sync your data across devices.';
+  }
+}
+function setAuthUI(state) {
+  const loading = $('#authLoading');
+  const screen = $('#authScreen');
+  const signOutBtn = $('#signOutButton');
+  if (state === 'loading') {
+    document.body.classList.add('auth-locked');
+    loading?.classList.remove('hidden');
+    screen?.classList.add('hidden');
+    signOutBtn?.classList.add('hidden');
+  } else if (state === 'signed-out') {
+    document.body.classList.add('auth-locked');
+    loading?.classList.add('hidden');
+    screen?.classList.remove('hidden');
+    signOutBtn?.classList.add('hidden');
+  } else {
+    document.body.classList.remove('auth-locked');
+    loading?.classList.add('hidden');
+    screen?.classList.add('hidden');
+    if (cloudMode && currentUser) signOutBtn?.classList.remove('hidden');
+    else signOutBtn?.classList.add('hidden');
+  }
+  updateSyncBadge();
+  updateCloudSyncBox();
+}
+function userCollection(name) { return fbStoreMod.collection(fbDb, 'users', currentUser.uid, name); }
+function userDoc(collectionName, id) { return fbStoreMod.doc(fbDb, 'users', currentUser.uid, collectionName, id); }
+function budgetsDocRef() { return fbStoreMod.doc(fbDb, 'users', currentUser.uid, 'meta', 'budgets'); }
+function authErrorMessage(error) {
+  const code = error?.code || '';
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') return 'Invalid email or password.';
+  if (code === 'auth/invalid-email') return 'Please enter a valid email address.';
+  if (code === 'auth/too-many-requests') return 'Too many attempts. Please wait a moment and try again.';
+  if (code === 'auth/network-request-failed') return 'Network error. Check your internet connection.';
+  return error?.message || 'Sign in failed. Please try again.';
+}
+function showToast(message) {
+  const toast = $('#toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+}
   function uuid() { return `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
   function getCategories(type) { return type === 'income' ? incomeCategories : type === 'transfer' ? transferCategories : expenseCategories; }
   function updateCategoryOptions() {
@@ -322,7 +405,7 @@
     const file = input.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const parsed = JSON.parse(String(reader.result));
         if (!isValidBackup(parsed)) {
@@ -336,10 +419,22 @@
         if (hasExisting && !confirm(`Replace current data with ${transactions.length} entries and ${goals.length} goals from this backup?`)) {
           return;
         }
-        data = { transactions, budgets, goals };
-        save();
-        renderAll();
-        showToast(`Backup restored: ${transactions.length} entries, ${goals.length} goals.`);
+        if (cloudMode && currentUser) {
+          updateSyncBadge('syncing');
+          const ops = [];
+          data.transactions.forEach((item) => ops.push((batch) => batch.delete(userDoc('transactions', item.id))));
+          data.goals.forEach((item) => ops.push((batch) => batch.delete(userDoc('goals', item.id))));
+          transactions.forEach((item) => ops.push((batch) => batch.set(userDoc('transactions', item.id), item)));
+          goals.forEach((item) => ops.push((batch) => batch.set(userDoc('goals', item.id), item)));
+          ops.push((batch) => batch.set(budgetsDocRef(), { months: budgets }));
+          await commitBatched(ops);
+          showToast(`Backup synced to cloud: ${transactions.length} entries, ${goals.length} goals.`);
+        } else {
+          data = { transactions, budgets, goals };
+          save();
+          renderAll();
+          showToast(`Backup restored: ${transactions.length} entries, ${goals.length} goals.`);
+        }
       } catch (_) {
         showToast('Could not read backup file. Make sure it is valid JSON.');
       } finally {
@@ -379,15 +474,20 @@
     }
     formMessage.classList.remove('error');
     const transaction = { id: uuid(), date: form.date.value, type: form.type.value, category: form.category.value, description, amount, account: form.account.value, createdAt: Date.now() };
-    data.transactions.push(transaction);
-    save();
+    if (cloudMode && currentUser) {
+      updateSyncBadge('syncing');
+      fbStoreMod.setDoc(userDoc('transactions', transaction.id), transaction).catch(() => showToast('Could not sync entry. Will retry when online.'));
+    } else {
+      data.transactions.push(transaction);
+      save();
+      renderAll();
+    }
     form.reset();
     $('#entryDate').value = localToday();
     $('#entryType').value = 'expense';
     updateCategoryOptions();
-    $('#formMessage').textContent = 'Entry added successfully.';
-    setTimeout(() => { $('#formMessage').textContent = ''; }, 2500);
-    renderAll();
+    formMessage.textContent = 'Entry added successfully.';
+    setTimeout(() => { formMessage.textContent = ''; }, 2500);
     if (transaction.type === 'expense') {
       const budgetAlert = getBudgetAlerts(transaction.date.slice(0, 7)).find((item) => item.category === transaction.category);
       if (budgetAlert) showToast(`Budget alert: ${budgetAlertText(budgetAlert)}`);
@@ -406,17 +506,34 @@
     $('#transactionsTable').addEventListener('click', (event) => {
       const button = event.target.closest('[data-delete-id]');
       if (!button || !confirm('Delete this entry?')) return;
-      data.transactions = data.transactions.filter((item) => item.id !== button.dataset.deleteId);
-      save(); renderAll(); showToast('Entry deleted.');
+      const id = button.dataset.deleteId;
+      if (cloudMode && currentUser) {
+        updateSyncBadge('syncing');
+        fbStoreMod.deleteDoc(userDoc('transactions', id)).catch(() => showToast('Could not delete entry from cloud.'));
+      } else {
+        data.transactions = data.transactions.filter((item) => item.id !== id);
+        save(); renderAll();
+      }
+      showToast('Entry deleted.');
     });
     $('#budgetGrid').addEventListener('change', (event) => {
       const input = event.target.closest('[data-budget-category]');
       if (!input) return;
       const month = getBudgetKey();
-      data.budgets[month] ||= {};
-      data.budgets[month][input.dataset.budgetCategory] = Math.max(0, Number(input.value) || 0);
-      save(); renderAll();
-      const updatedAlert = getBudgetAlerts(month).find((item) => item.category === input.dataset.budgetCategory);
+      const category = input.dataset.budgetCategory;
+      const value = Math.max(0, Number(input.value) || 0);
+      if (cloudMode && currentUser) {
+        updateSyncBadge('syncing');
+        data.budgets[month] ||= {};
+        data.budgets[month][category] = value;
+        fbStoreMod.setDoc(budgetsDocRef(), { months: { [month]: { [category]: value } } }, { merge: true })
+          .catch(() => showToast('Could not sync budget. Will retry when online.'));
+      } else {
+        data.budgets[month] ||= {};
+        data.budgets[month][category] = value;
+        save(); renderAll();
+      }
+      const updatedAlert = getBudgetAlerts(month).find((item) => item.category === category);
       showToast(updatedAlert ? `Budget alert: ${budgetAlertText(updatedAlert)}` : 'Budget saved.');
     });
     $('#addGoalButton').addEventListener('click', () => openGoal());
@@ -424,15 +541,31 @@
       const edit = event.target.closest('[data-edit-goal]');
       const remove = event.target.closest('[data-delete-goal]');
       if (edit) openGoal(edit.dataset.editGoal);
-      if (remove && confirm('Delete this goal?')) { data.goals = data.goals.filter((item) => item.id !== remove.dataset.deleteGoal); save(); renderGoals(); }
+      if (remove && confirm('Delete this goal?')) {
+        const id = remove.dataset.deleteGoal;
+        if (cloudMode && currentUser) {
+          updateSyncBadge('syncing');
+          fbStoreMod.deleteDoc(userDoc('goals', id)).catch(() => showToast('Could not delete goal from cloud.'));
+        } else {
+          data.goals = data.goals.filter((item) => item.id !== id);
+          save(); renderGoals();
+        }
+      }
     });
     $('#goalForm').addEventListener('submit', (event) => {
       event.preventDefault();
       const id = $('#goalId').value;
       const goal = { id: id || uuid(), name: $('#goalName').value.trim(), target: Number($('#goalTarget').value), current: Number($('#goalCurrent').value) };
       if (!goal.name || goal.target <= 0 || goal.current < 0) return;
-      data.goals = id ? data.goals.map((item) => item.id === id ? goal : item) : [...data.goals, goal];
-      save(); $('#goalDialog').close(); renderGoals(); showToast('Goal saved.');
+      if (cloudMode && currentUser) {
+        updateSyncBadge('syncing');
+        fbStoreMod.setDoc(userDoc('goals', goal.id), goal).catch(() => showToast('Could not sync goal. Will retry when online.'));
+      } else {
+        data.goals = id ? data.goals.map((item) => item.id === id ? goal : item) : [...data.goals, goal];
+        save(); renderGoals();
+      }
+      $('#goalDialog').close();
+      showToast('Goal saved.');
     });
     $('#goalCancel').addEventListener('click', () => $('#goalDialog').close());
     $('#openTransactionPage').addEventListener('click', () => location.hash = '#transactions');
@@ -442,6 +575,195 @@
     $('#downloadReport').addEventListener('click', downloadMonthlyReport);
     $('#exportBackup').addEventListener('click', exportBackup);
     $('#importBackup').addEventListener('change', importBackup);
+    window.addEventListener('online', () => updateSyncBadge());
+    window.addEventListener('offline', () => updateSyncBadge('offline'));
+    $('#loginForm')?.addEventListener('submit', handleLogin);
+    $('#forgotPasswordButton')?.addEventListener('click', handlePasswordReset);
+    $('#signOutButton')?.addEventListener('click', handleSignOut);
+    $('#importLocalDataButton')?.addEventListener('click', migrateLocalDataToCloud);
+    $('#dismissLocalDataButton')?.addEventListener('click', dismissLocalMigration);
+  }
+  async function commitBatched(ops) {
+    const CHUNK = 450;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const batch = fbStoreMod.writeBatch(fbDb);
+      ops.slice(i, i + CHUNK).forEach((fn) => fn(batch));
+      await batch.commit();
+    }
+  }
+  function stopCloudListeners() {
+    unsubscribers.forEach((unsub) => unsub());
+    unsubscribers = [];
+  }
+  function startCloudListeners() {
+    stopCloudListeners();
+    const txUnsub = fbStoreMod.onSnapshot(userCollection('transactions'), { includeMetadataChanges: true }, (snapshot) => {
+      data.transactions = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      syncFlags.txPending = snapshot.metadata.hasPendingWrites;
+      syncFlags.fromCache = snapshot.metadata.fromCache;
+      updateSyncBadge();
+      renderAll();
+    }, () => {
+      showToast('Cloud sync error while loading entries.');
+    });
+    const goalsUnsub = fbStoreMod.onSnapshot(userCollection('goals'), { includeMetadataChanges: true }, (snapshot) => {
+      data.goals = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+      syncFlags.goalsPending = snapshot.metadata.hasPendingWrites;
+      updateSyncBadge();
+      renderGoals();
+    });
+    const budgetsUnsub = fbStoreMod.onSnapshot(budgetsDocRef(), { includeMetadataChanges: true }, (snapshot) => {
+      data.budgets = snapshot.exists() && snapshot.data()?.months ? snapshot.data().months : {};
+      syncFlags.budgetsPending = snapshot.metadata.hasPendingWrites;
+      updateSyncBadge();
+      renderBudgets();
+      renderDashboard();
+    });
+    unsubscribers = [txUnsub, goalsUnsub, budgetsUnsub];
+  }
+  function localMigrationFlagKey() {
+    return currentUser ? `nila-finance-migrated-${currentUser.uid}` : '';
+  }
+  function checkLocalMigrationBanner() {
+    const banner = $('#localMigrationBanner');
+    if (!banner || !cloudMode || !currentUser) return;
+    if (localStorage.getItem(localMigrationFlagKey()) === '1') {
+      banner.classList.add('hidden');
+      return;
+    }
+    const local = readLocalData();
+    const txCount = local.transactions.length;
+    const goalCount = local.goals.length;
+    const budgetMonths = Object.keys(local.budgets || {}).length;
+    if (!txCount && !goalCount && !budgetMonths) {
+      banner.classList.add('hidden');
+      return;
+    }
+    $('#localMigrationText').textContent = `Found ${txCount} entries, ${goalCount} goals, and ${budgetMonths} budget month(s) saved in this browser. Sync them to your cloud account?`;
+    banner.classList.remove('hidden');
+  }
+  async function migrateLocalDataToCloud() {
+    if (!cloudMode || !currentUser) return;
+    const local = readLocalData();
+    const transactions = local.transactions.map(normalizeTransaction).filter(Boolean);
+    const goals = local.goals.map(normalizeGoal).filter(Boolean);
+    const budgets = normalizeBudgets(local.budgets);
+    const ops = [];
+    transactions.forEach((item) => ops.push((batch) => batch.set(userDoc('transactions', item.id), item, { merge: true })));
+    goals.forEach((item) => ops.push((batch) => batch.set(userDoc('goals', item.id), item, { merge: true })));
+    if (Object.keys(budgets).length) ops.push((batch) => batch.set(budgetsDocRef(), { months: budgets }, { merge: true }));
+    if (!ops.length) return;
+    try {
+      updateSyncBadge('syncing');
+      await commitBatched(ops);
+      localStorage.setItem(localMigrationFlagKey(), '1');
+      $('#localMigrationBanner')?.classList.add('hidden');
+      showToast(`Synced ${transactions.length} entries and ${goals.length} goals to cloud.`);
+    } catch (_) {
+      showToast('Could not sync local data right now. Try again when online.');
+    }
+  }
+  function dismissLocalMigration() {
+    if (currentUser) localStorage.setItem(localMigrationFlagKey(), '1');
+    $('#localMigrationBanner')?.classList.add('hidden');
+  }
+  async function handleLogin(event) {
+    event.preventDefault();
+    if (!fbAuth || !fbAuthMod) return;
+    const email = $('#loginEmail').value.trim();
+    const password = $('#loginPassword').value;
+    const errorEl = $('#loginError');
+    const submitBtn = $('#loginSubmit');
+    errorEl.textContent = '';
+    if (ALLOWED_EMAIL && email.toLowerCase() !== ALLOWED_EMAIL.trim().toLowerCase()) {
+      errorEl.textContent = 'This account is not authorized to access this tracker.';
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Signing in…';
+    try {
+      await fbAuthMod.signInWithEmailAndPassword(fbAuth, email, password);
+      $('#loginPassword').value = '';
+    } catch (error) {
+      errorEl.textContent = authErrorMessage(error);
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Sign in';
+    }
+  }
+  async function handlePasswordReset() {
+    if (!fbAuth || !fbAuthMod) return;
+    const email = $('#loginEmail').value.trim();
+    const errorEl = $('#loginError');
+    if (!email) {
+      errorEl.textContent = 'Enter your email address first, then click Forgot password.';
+      $('#loginEmail').focus();
+      return;
+    }
+    try {
+      await fbAuthMod.sendPasswordResetEmail(fbAuth, email);
+      errorEl.textContent = '';
+      showToast('Password reset email sent. Check your inbox.');
+    } catch (error) {
+      errorEl.textContent = authErrorMessage(error);
+    }
+  }
+  async function handleSignOut() {
+    if (!fbAuth || !fbAuthMod) return;
+    stopCloudListeners();
+    await fbAuthMod.signOut(fbAuth);
+    showToast('Signed out.');
+  }
+  async function initCloud() {
+    if (!isFirebaseConfigured()) {
+      cloudMode = false;
+      setAuthUI('local');
+      return;
+    }
+    cloudMode = true;
+    setAuthUI('loading');
+    try {
+      const [appMod, authMod, storeMod] = await Promise.all([
+        import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-app.js`),
+        import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-auth.js`),
+        import(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-firestore.js`),
+      ]);
+      fbAuthMod = authMod;
+      fbStoreMod = storeMod;
+      const app = appMod.initializeApp(firebaseConfig);
+      fbAuth = authMod.getAuth(app);
+      try {
+        fbDb = storeMod.initializeFirestore(app, {
+          localCache: storeMod.persistentLocalCache({ tabManager: storeMod.persistentMultipleTabManager() }),
+        });
+      } catch (_) {
+        fbDb = storeMod.getFirestore(app);
+      }
+      authMod.onAuthStateChanged(fbAuth, async (user) => {
+        if (user && ALLOWED_EMAIL && (user.email || '').toLowerCase() !== ALLOWED_EMAIL.trim().toLowerCase()) {
+          await authMod.signOut(fbAuth);
+          $('#loginError').textContent = 'This account is not authorized to access this tracker.';
+          return;
+        }
+        currentUser = user;
+        if (user) {
+          setAuthUI('signed-in');
+          startCloudListeners();
+          checkLocalMigrationBanner();
+        } else {
+          stopCloudListeners();
+          data = structuredClone(DEFAULT_DATA);
+          renderAll();
+          $('#localMigrationBanner')?.classList.add('hidden');
+          setAuthUI('signed-out');
+        }
+      });
+    } catch (_) {
+      cloudMode = false;
+      data = readLocalData();
+      setAuthUI('local');
+      showToast('Could not connect to cloud sync. Using local data.');
+    }
   }
   let deferredInstallPrompt = null;
   function setupPWA() {
@@ -481,6 +803,6 @@
     setupEvents();
     setupPWA();
     showPage(location.hash || '#dashboard');
+    initCloud();
   }
   init();
-})();

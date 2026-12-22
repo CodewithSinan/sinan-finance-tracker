@@ -1,9 +1,10 @@
-const CACHE_NAME = 'sinan-finance-v1';
+const CACHE_NAME = 'sinan-finance-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './firebase-config.js',
   './manifest.webmanifest',
   './assets/favicon-32.png',
   './assets/apple-touch-icon.png',

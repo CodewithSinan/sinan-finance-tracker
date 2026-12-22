@@ -18,6 +18,31 @@
   </head>
   <body>
     <noscript>Please enable JavaScript to use this app.</noscript>
+    <section class="auth-screen hidden" id="authLoading" aria-live="polite">
+      <div class="auth-card auth-loading-card">
+        <img class="auth-logo" src="assets/icon-192.png" alt="Sinan" />
+        <p class="muted">Checking your session…</p>
+      </div>
+    </section>
+    <section class="auth-screen hidden" id="authScreen" aria-labelledby="authTitle">
+      <div class="auth-card">
+        <img class="auth-logo" src="assets/icon-192.png" alt="Sinan" />
+        <p class="eyebrow">Private personal finance</p>
+        <h1 id="authTitle">Sinan Financial Tracker</h1>
+        <p class="muted auth-subtitle">Sign in to sync your entries across your phone and laptop.</p>
+        <form id="loginForm" class="auth-form">
+          <label>Email
+            <input id="loginEmail" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label>Password
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="Enter password" required />
+          </label>
+          <p class="form-message error auth-error" id="loginError" role="alert"></p>
+          <button class="primary-button auth-submit" id="loginSubmit" type="submit">Sign in</button>
+        </form>
+        <button class="text-button auth-reset" id="forgotPasswordButton" type="button">Forgot password?</button>
+      </div>
+    </section>
     <header class="site-header">
       <a class="brand" href="#dashboard" aria-label="Sinan Financial Tracker dashboard">
         <img class="brand-photo" src="assets/icon-192.png" alt="Sinan" />
@@ -29,8 +54,12 @@
         <a class="nav-link" href="#plan">Budget & Goals</a>
         <a class="nav-link" href="#reports">Monthly Report</a>
       </nav>
-      <button class="install-button hidden" id="installAppButton" type="button">Install app</button>
-      <button class="icon-button menu-button" id="menuButton" aria-label="Open menu">☰</button>
+      <div class="header-actions">
+        <span class="sync-badge hidden" id="syncBadge" aria-live="polite"><i class="sync-dot"></i><span id="syncText">Synced</span></span>
+        <button class="install-button hidden" id="installAppButton" type="button">Install app</button>
+        <button class="sign-out-button hidden" id="signOutButton" type="button">Sign out</button>
+        <button class="icon-button menu-button" id="menuButton" aria-label="Open menu">☰</button>
+      </div>
     </header>
 
     <main>
@@ -63,6 +92,17 @@
             <small id="savingsRate">0% of income</small>
           </article>
         </div>
+
+        <section class="cloud-banner hidden" id="localMigrationBanner" aria-live="polite">
+          <div>
+            <strong>Local records found on this device</strong>
+            <p id="localMigrationText">Import them into your cloud account so they appear on both your phone and laptop.</p>
+          </div>
+          <div class="cloud-banner-actions">
+            <button class="primary-button" id="importLocalDataButton" type="button">Sync local data</button>
+            <button class="secondary-button" id="dismissLocalDataButton" type="button">Not now</button>
+          </div>
+        </section>
 
         <section class="budget-alerts hidden" id="budgetAlerts" aria-live="assertive"></section>
 
@@ -233,6 +273,10 @@
             <label class="secondary-button file-button">Choose backup file<input id="importBackup" type="file" accept="application/json,.json" /></label>
           </article>
         </section>
+        <section class="privacy-box" id="cloudSyncBox">
+          <h2>Cloud sync status</h2>
+          <p id="cloudSyncStatusText">Running in local-only mode. Add your Firebase config in <code>firebase-config.js</code> to enable Email/Password login and phone ↔ laptop sync.</p>
+        </section>
         <section class="privacy-box">
           <h2>Your records stay across years</h2>
           <p>The app automatically uses the current date for a new entry. When January 2027 arrives, you can still filter entries, budgets, and reports for 2026 or any other month. Existing records are never removed automatically.</p>
@@ -258,6 +302,6 @@
       </form>
     </dialog>
     <div class="toast" id="toast" role="status"></div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

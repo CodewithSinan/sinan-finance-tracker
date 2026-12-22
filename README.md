@@ -1,6 +1,6 @@
 # Sinan Financial Tracker
 
-Sinan Financial Tracker is a browser-only personal finance Progressive Web App (PWA). Record income, expenses, budgets, and savings goals, then view them as clear charts — online or offline. All information stays in your browser's local storage and is never sent to a server or database.
+Sinan Financial Tracker is a personal finance Progressive Web App (PWA) for tracking income, expenses, budgets, and savings goals — with optional **Firebase** Email/Password login and real-time **phone ↔ laptop cloud sync** (including offline support).
 
 Live app: https://codewithsinan.github.io/sinan-finance-tracker/
 
@@ -10,21 +10,24 @@ Live app: https://codewithsinan.github.io/sinan-finance-tracker/
 - **iPhone / iPad (Safari):** Open the live link, tap the **Share** button, then choose **Add to Home Screen**.
 - **Desktop (Chrome / Edge):** Open the live link, click **Install app** in the top bar (or the install icon in the address bar).
 
-## Use it
+## Enable Phone ↔ Laptop Sync (Firebase Spark Free Plan)
 
-1. Open [Sinan Financial Tracker](https://codewithsinan.github.io/sinan-finance-tracker/) (or the installed app).
-2. On the **Dashboard**, enter the date, transaction type, category, description, and amount.
-3. Set category budgets and savings goals in **Budget & Goals**.
-4. Open **Monthly Report**, select a month, then choose **Download monthly PDF**. In the print screen, choose **Save as PDF**.
-5. Use **Export backup** and **Import backup** on the **Monthly Report** page to save or restore your data as a JSON file.
+Until `firebase-config.js` is filled in, the app works safely in local-only mode (`localStorage`). To turn on private Email/Password login and real-time cloud sync across your phone and laptop:
 
-## Hosting
+1. Go to [Firebase Console](https://console.firebase.google.com/) and create a free project (Spark plan — no credit card required).
+2. **Authentication → Sign-in method:** Enable **Email/Password**.
+3. **Authentication → Users:** Click **Add user** and create your personal email & password account.
+4. **Authentication → Settings → User actions:** Disable **Enable create (sign-up)** so nobody else can register.
+5. **Authentication → Settings → Authorized domains:** Confirm `codewithsinan.github.io` is listed (add it if missing).
+6. **Firestore Database:** Create a database in **Production mode** (choose a nearby region such as `asia-south1` Mumbai).
+7. **Firestore Database → Rules:** Paste the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
+8. **Project Settings → General → Your apps:** Add a Web app (`</>`), copy the `firebaseConfig` object, and paste it into [`firebase-config.js`](firebase-config.js).
+9. Commit and push `firebase-config.js` to `main`. GitHub Pages will update automatically.
 
-This repository is hosted on GitHub Pages at `https://codewithsinan.github.io/sinan-finance-tracker/`.
-
-GitHub Pages sites are public. This app stores transaction data in the browser (`localStorage`), so never upload actual financial records to the repository.
+Once configured, sign in with your email and password on both your phone and laptop — changes sync automatically in real time (and queue automatically while offline).
 
 ## Important
 
-- The current date changes automatically as time moves forward. Existing 2026 entries remain available in 2027 and can be filtered or included in a monthly PDF report at any time.
-- Clearing browser data or switching devices means local records will not appear automatically. Export a JSON backup regularly to avoid losing data.
+- GitHub Pages repositories are public. Never commit actual financial records or passwords to the repository.
+- Firebase web config values (`apiKey`, `projectId`, etc.) are safe to include publicly when `firestore.rules` locks data to `request.auth.uid == userId` and public sign-ups are disabled.
+- Use **Export backup** and **Import backup** on the **Monthly Report** page for extra JSON backups at any time.

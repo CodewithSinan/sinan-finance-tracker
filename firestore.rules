@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only the signed-in owner can read or write their own financial data.
+    // For a single-user app, also disable public Sign-Up in Firebase Console
+    // (Authentication -> Settings -> User actions -> Enable create sign-up: OFF).
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Optional extra lock: replace YOUR_EMAIL with your exact email address
+      // allow read, write: if request.auth != null
+      //   && request.auth.uid == userId
+      //   && request.auth.token.email == 'YOUR_EMAIL';
+    }
+  }
+}
