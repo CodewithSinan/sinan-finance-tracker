@@ -1,6 +1,6 @@
 # Sinan Financial Tracker
 
-Sinan Financial Tracker is a personal finance Progressive Web App (PWA) for tracking income, expenses, budgets, and savings goals — with optional **Firebase** Email/Password login and real-time **phone ↔ laptop cloud sync** (including offline support).
+Sinan Financial Tracker is a personal finance Progressive Web App (PWA) for tracking income, expenses, budgets, and savings goals — with **Firebase** Email/Password login and real-time **phone ↔ laptop cloud sync** (including offline support).
 
 Live app: https://codewithsinan.github.io/sinan-finance-tracker/
 
@@ -10,24 +10,21 @@ Live app: https://codewithsinan.github.io/sinan-finance-tracker/
 - **iPhone / iPad (Safari):** Open the live link, tap the **Share** button, then choose **Add to Home Screen**.
 - **Desktop (Chrome / Edge):** Open the live link, click **Install app** in the top bar (or the install icon in the address bar).
 
-## Enable Phone ↔ Laptop Sync (Firebase Spark Free Plan)
+## Firebase Setup Status
 
-Until `firebase-config.js` is filled in, the app works safely in local-only mode (`localStorage`). To turn on private Email/Password login and real-time cloud sync across your phone and laptop:
+Connected to Firebase project **`sinan-finance-tracker`** (Spark free plan, Firestore `(default)` in `asia-south1`).
 
-1. Go to [Firebase Console](https://console.firebase.google.com/) and create a free project (Spark plan — no credit card required).
-2. **Authentication → Sign-in method:** Enable **Email/Password**.
-3. **Authentication → Users:** Click **Add user** and create your personal email & password account.
-4. **Authentication → Settings → User actions:** Disable **Enable create (sign-up)** so nobody else can register.
-5. **Authentication → Settings → Authorized domains:** Confirm `codewithsinan.github.io` is listed (add it if missing).
-6. **Firestore Database:** Create a database in **Production mode** (choose a nearby region such as `asia-south1` Mumbai).
-7. **Firestore Database → Rules:** Paste the contents of [`firestore.rules`](firestore.rules) and click **Publish**.
-8. **Project Settings → General → Your apps:** Add a Web app (`</>`), copy the `firebaseConfig` object, and paste it into [`firebase-config.js`](firebase-config.js).
-9. Commit and push `firebase-config.js` to `main`. GitHub Pages will update automatically.
+- `firebase-config.js`: Configured with the project's Web app config and `ALLOWED_EMAIL` locked to `muhammedsinan22273@gmail.com`.
+- `firestore.rules`: Strict owner-only schema-validated rules deployed to Cloud Firestore.
+- **One-time Console steps (for login):**
+  1. [Authentication → Users](https://console.firebase.google.com/project/sinan-finance-tracker/authentication/users): Add `muhammedsinan22273@gmail.com` with your chosen password.
+  2. [Authentication → Settings → User actions](https://console.firebase.google.com/project/sinan-finance-tracker/authentication/settings): Turn **OFF** **Enable create (sign-up)**.
+  3. [Authentication → Settings → Authorized domains](https://console.firebase.google.com/project/sinan-finance-tracker/authentication/settings): Verify `codewithsinan.github.io` is listed.
 
-Once configured, sign in with your email and password on both your phone and laptop — changes sync automatically in real time (and queue automatically while offline).
+Once your user is added, sign in with your email and password on both your phone and laptop — changes sync automatically in real time (and queue automatically while offline).
 
 ## Important
 
 - GitHub Pages repositories are public. Never commit actual financial records or passwords to the repository.
-- Firebase web config values (`apiKey`, `projectId`, etc.) are safe to include publicly when `firestore.rules` locks data to `request.auth.uid == userId` and public sign-ups are disabled.
+- Firebase web config values (`apiKey`, `projectId`, etc.) are safe to include publicly because `firestore.rules` locks all data strictly to your authenticated account (`uid` + `email`).
 - Use **Export backup** and **Import backup** on the **Monthly Report** page for extra JSON backups at any time.

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sinan-finance-v2';
+const CACHE_NAME = 'sinan-finance-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',

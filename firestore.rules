@@ -1,16 +1,195 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Sinan Financial Tracker
+// ===============================================================
+//
+// Database: Cloud Firestore Standard edition, (default)
+// Access model: Single-user personal finance tracker. All access is
+// denied by default except for the single authorized owner account
+// matching both request.auth.uid == userId and the owner's email.
+//
+// Note: Public Sign-Up should also be disabled in Firebase Console
+// (Authentication -> Settings -> User actions -> Enable create sign-up: OFF).
+//
+// Collection: users/{userId}/transactions/{txId}
+// Document ID: txId (client-generated string ID, 1..100 chars)
+// Required Fields (strict schema — no extraneous fields allowed):
+//   - id: string (required, 1..100 chars, must equal txId, immutable)
+//   - date: string (required, YYYY-MM-DD format with month 01-12, day 01-31)
+//   - type: string (required, one of 'income', 'expense', 'transfer')
+//   - category: string (required, 1..60 chars)
+//   - description: string (required, 1..120 chars)
+//   - amount: number (required, > 0 and <= 1000000000000)
+//   - account: string (required, 1..40 chars)
+//   - createdAt: number (required, epoch ms in [0, 100000000000000], immutable)
+//
+// Collection: users/{userId}/goals/{goalId}
+// Document ID: goalId (client-generated string ID, 1..100 chars)
+// Required Fields (strict schema — no extraneous fields allowed):
+//   - id: string (required, 1..100 chars, must equal goalId, immutable)
+//   - name: string (required, 1..80 chars)
+//   - target: number (required, > 0 and <= 1000000000000)
+//   - current: number (required, >= 0 and <= 1000000000000)
+//
+// Document: users/{userId}/meta/budgets
+// Document ID: budgets (singleton document per user)
+// Required Fields (strict schema — no extraneous fields allowed):
+//   - months: map (required, <= 240 entries; month keys 'YYYY-MM' ->
+//       map of category name -> numeric budget limit)
+//   NOTE: Firestore Rules CEL cannot iterate over arbitrary dynamic map
+//   keys/values inside 'months', so nested month-key format, category
+//   strings, and nested numeric limit values cannot be individually
+//   validated here. Write access is strictly locked to the owner account,
+//   and top-level schema + map entry count are enforced.
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Only the signed-in owner can read or write their own financial data.
-    // For a single-user app, also disable public Sign-Up in Firebase Console
-    // (Authentication -> Settings -> User actions -> Enable create sign-up: OFF).
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
 
-      // Optional extra lock: replace YOUR_EMAIL with your exact email address
-      // allow read, write: if request.auth != null
-      //   && request.auth.uid == userId
-      //   && request.auth.token.email == 'YOUR_EMAIL';
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the requester is the single authorized owner account.
+    // Note: email_verified is intentionally NOT required because users
+    // created directly in Firebase Console start unverified. Once the
+    // owner email is verified, consider adding:
+    //   && request.auth.token.email_verified == true
+    function isOwner(userId) {
+      return isAuthenticated() &&
+        request.auth.uid == userId &&
+        'email' in request.auth.token &&
+        request.auth.token.email == 'muhammedsinan22273@gmail.com';
+    }
+
+    // Validate required fields exist on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the resulting document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate a string value is within [minLen, maxLen] characters
+    function isValidString(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // Validate YYYY-MM-DD date string format (checks month 01-12 and day 01-31).
+    // NOTE: Regex validates format and ranges only, not calendar rules
+    // such as February 30 or leap years.
+    function isValidDateOnly(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$");
+    }
+
+    // Validate a strictly positive finite number with an upper bound
+    function isValidPositiveNumber(value, maxVal) {
+      return value is number && value > 0 && value <= maxVal;
+    }
+
+    // Validate a non-negative finite number with an upper bound
+    function isValidNonNegativeNumber(value, maxVal) {
+      return value is number && value >= 0 && value <= maxVal;
+    }
+
+    // Validate that specified fields are unchanged on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (called in both create and update rules)
+    // ===============================================================
+
+    function isValidTransaction(data, txId) {
+      let allowedFields = [
+        'id',
+        'date',
+        'type',
+        'category',
+        'description',
+        'amount',
+        'account',
+        'createdAt'
+      ];
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        isValidString(data.id, 1, 100) &&
+        data.id == txId &&
+        isValidDateOnly(data.date) &&
+        data.type in ['income', 'expense', 'transfer'] &&
+        isValidString(data.category, 1, 60) &&
+        isValidString(data.description, 1, 120) &&
+        isValidPositiveNumber(data.amount, 1000000000000) &&
+        isValidString(data.account, 1, 40) &&
+        isValidNonNegativeNumber(data.createdAt, 100000000000000);
+    }
+
+    function isValidGoal(data, goalId) {
+      let allowedFields = ['id', 'name', 'target', 'current'];
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        isValidString(data.id, 1, 100) &&
+        data.id == goalId &&
+        isValidString(data.name, 1, 80) &&
+        isValidPositiveNumber(data.target, 1000000000000) &&
+        isValidNonNegativeNumber(data.current, 1000000000000);
+    }
+
+    // Supports both full writes (backup restore) and setDoc(..., { merge: true })
+    // because request.resource.data reflects the resulting merged document.
+    function isValidBudgets(data) {
+      let allowedFields = ['months'];
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        data.months is map &&
+        data.months.size() <= 240;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId}/transactions/{txId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidTransaction(request.resource.data, txId);
+      allow update: if isOwner(userId) &&
+        isValidTransaction(request.resource.data, txId) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+    }
+
+    match /users/{userId}/goals/{goalId} {
+      allow read, delete: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        isValidGoal(request.resource.data, goalId);
+      allow update: if isOwner(userId) &&
+        isValidGoal(request.resource.data, goalId) &&
+        areImmutableFieldsUnchanged(['id']);
+    }
+
+    match /users/{userId}/meta/budgets {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) &&
+        isValidBudgets(request.resource.data);
+      // Delete is intentionally denied (the app clears budgets via overwrite).
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
